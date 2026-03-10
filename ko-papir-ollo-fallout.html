@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PIP-BOY 3000 :: KŐ-PAPÍR-OLLÓ</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+    :root {
+      --green: #5afa58;
+      --green-dim: #2a7a28;
+      --green-dark: #0d1f0d;
+      --green-glow: rgba(90,250,88,0.18);
+      --scanline: rgba(0,0,0,0.18);
+      --amber: #ffb000;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #080e08;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Share Tech Mono', 'Courier New', monospace;
+      color: var(--green);
+      overflow-x: hidden;
+    }
+
+    /* CRT screen wrapper */
+    .crt {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+      margin: 20px;
+      background: #0a160a;
+      border: 3px solid var(--green-dim);
+      border-radius: 12px;
+      padding: 36px 32px 28px;
+      box-shadow:
+        0 0 40px rgba(90,250,88,0.12),
+        0 0 80px rgba(90,250,88,0.06),
+        inset 0 0 60px rgba(0,0,0,0.5);
+      overflow: hidden;
+    }
+
+    /* Scanlines */
+    .crt::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        var(--scanline) 3px,
+        var(--scanline) 4px
+      );
+      pointer-events: none;
+      z-index: 10;
+      border-radius: 10px;
+    }
+
+    /* Screen flicker */
+    .crt::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        transparent 50%,
+        rgba(90,250,88,0.015) 50%
+      );
+      background-size: 100% 4px;
+      animation: flicker 8s infinite;
+      pointer-events: none;
+      z-index: 11;
+    }
+
+    @keyframes flicker {
+      0%, 97%, 100% { opacity: 1; }
+      98% { opacity: 0.85; }
+      99% { opacity: 0.95; }
+    }
+
+    /* Header */
+    .pip-header {
+      text-align: center;
+      border-bottom: 1px solid var(--green-dim);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+
+    .pip-logo {
+      font-size: 11px;
+      letter-spacing: 6px;
+      color: var(--green-dim);
+      margin-bottom: 4px;
+    }
+
+    .pip-title {
+      font-size: clamp(18px, 4vw, 28px);
+      font-weight: 700;
+      letter-spacing: 4px;
+      text-shadow: 0 0 10px var(--green), 0 0 30px rgba(90,250,88,0.4);
+      animation: textGlow 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes textGlow {
+      from { text-shadow: 0 0 6px var(--green), 0 0 20px rgba(90,250,88,0.3); }
+      to   { text-shadow: 0 0 14px var(--green), 0 0 40px rgba(90,250,88,0.6); }
+    }
+
+    .pip-sub {
+      font-size: 10px;
+      letter-spacing: 5px;
+      color: var(--green-dim);
+      margin-top: 4px;
+    }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex;
+      justify-content: space-between;
+      border: 1px solid var(--green-dim);
+      border-radius: 4px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .stat-cell {
+      flex: 1;
+      padding: 8px 10px;
+      text-align: center;
+      border-right: 1px solid var(--green-dim);
+      background: rgba(90,250,88,0.03);
+    }
+    .stat-cell:last-child { border-right: none; }
+
+    .stat-val {
+      font-size: 26px;
+      line-height: 1;
+      text-shadow: 0 0 8px var(--green);
+    }
+
+    .stat-lbl {
+      font-size: 8px;
+      letter-spacing: 2px;
+      color: var(--green-dim);
+      margin-top: 3px;
+    }
+
+    /* Divider */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--green-dim);
+      margin: 16px 0;
+    }
+
+    /* Arena */
+    .arena {
+      border: 1px solid var(--green-dim);
+      border-radius: 4px;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      padding: 24px 16px;
+      background: rgba(90,250,88,0.02);
+      position: relative;
+      transition: all 0.3s;
+    }
+
+    .arena-corner {
+      position: absolute;
+      font-size: 10px;
+      color: var(--green-dim);
+      letter-spacing: 1px;
+    }
+    .arena-corner.tl { top: 6px; left: 10px; }
+    .arena-corner.tr { top: 6px; right: 10px; }
+
+    .placeholder-text {
+      font-size: 13px;
+      letter-spacing: 3px;
+      color: var(--green-dim);
+    }
+
+    .blink {
+      animation: blink 1.2s step-end infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .countdown-num {
+      font-size: 80px;
+      color: var(--green);
+      text-shadow: 0 0 20px var(--green), 0 0 50px rgba(90,250,88,0.5);
+      animation: popIn 0.45s ease;
+      line-height: 1;
+    }
+
+    .result-label {
+      font-size: clamp(16px, 3.5vw, 22px);
+      letter-spacing: 6px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      text-shadow: 0 0 12px currentColor;
+    }
+
+    .vs-row {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .combatant {
+      text-align: center;
+    }
+
+    .combatant-emoji {
+      font-size: 52px;
+      display: block;
+      margin-bottom: 6px;
+      animation: popIn 0.4s ease;
+      filter: drop-shadow(0 0 6px var(--green));
+    }
+
+    .combatant-label {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--green-dim);
+    }
+
+    .vs-divider {
+      font-size: 20px;
+      color: var(--green-dim);
+      letter-spacing: 2px;
+    }
+
+    /* HP bars */
+    .hp-bar-wrap {
+      width: 100%;
+      margin-top: 16px;
+    }
+    .hp-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .hp-label { font-size: 9px; letter-spacing: 2px; color: var(--green-dim); width: 30px; }
+    .hp-track {
+      flex: 1;
+      height: 8px;
+      background: rgba(90,250,88,0.08);
+      border: 1px solid var(--green-dim);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .hp-fill {
+      height: 100%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      transition: width 0.5s ease;
+    }
+    .hp-num { font-size: 9px; color: var(--green-dim); width: 30px; text-align: right; }
+
+    /* Buttons */
+    .choice-grid {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .btn-choice {
+      background: transparent;
+      border: 1px solid var(--green-dim);
+      border-radius: 3px;
+      padding: 14px 22px;
+      cursor: pointer;
+      color: var(--green);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transition: all 0.12s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      min-width: 110px;
+    }
+
+    .btn-choice::before {
+      content: '> ';
+      position: absolute;
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--green-dim);
+      font-size: 10px;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+
+    .btn-choice:hover:not(:disabled) {
+      border-color: var(--green);
+      background: rgba(90,250,88,0.07);
+      box-shadow: 0 0 14px rgba(90,250,88,0.15), inset 0 0 8px rgba(90,250,88,0.05);
+      text-shadow: 0 0 8px var(--green);
+    }
+
+    .btn-choice:hover:not(:disabled)::before { opacity: 1; }
+
+    .btn-choice:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .btn-emoji { font-size: 30px; }
+
+    /* Bottom bar */
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--green-dim);
+      padding-top: 14px;
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--green-dim);
+    }
+
+    .btn-reset {
+      background: transparent;
+      border: 1px solid var(--green-dim);
+      border-radius: 3px;
+      padding: 6px 18px;
+      cursor: pointer;
+      color: var(--green-dim);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transition: all 0.15s;
+    }
+
+    .btn-reset:hover {
+      color: var(--amber);
+      border-color: var(--amber);
+      text-shadow: 0 0 8px var(--amber);
+      box-shadow: 0 0 10px rgba(255,176,0,0.15);
+    }
+
+    /* Log */
+    .combat-log {
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--green-dim);
+      min-height: 18px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    @keyframes popIn {
+      0%   { transform: scale(0.4); opacity: 0; }
+      70%  { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+<div class="crt">
+
+  <!-- Header -->
+  <div class="pip-header">
+    <div class="pip-logo">◈ ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM ◈</div>
+    <div class="pip-title">PIP-BOY 3000 :: HARCI SZIMULÁTOR</div>
+    <div class="pip-sub">KŐ &nbsp;·&nbsp; PAPÍR &nbsp;·&nbsp; OLLÓ &nbsp;// PROTOKOLL v4.2</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-cell">
+      <div class="stat-val" id="score-win">0</div>
+      <div class="stat-lbl">GYŐZELEM</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-val" id="score-lose">0</div>
+      <div class="stat-lbl">VERESÉG</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-val" id="score-draw">0</div>
+      <div class="stat-lbl">DÖNTETLEN</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-val" id="score-total">0</div>
+      <div class="stat-lbl">ÖSSZES KÖR</div>
+    </div>
+  </div>
+
+  <!-- HP Bars -->
+  <div class="hp-bar-wrap">
+    <div class="hp-row">
+      <div class="hp-label">TE</div>
+      <div class="hp-track"><div class="hp-fill" id="hp-player" style="width:100%"></div></div>
+      <div class="hp-num" id="hp-player-num">100</div>
+    </div>
+    <div class="hp-row">
+      <div class="hp-label">GÉP</div>
+      <div class="hp-track"><div class="hp-fill" id="hp-comp" style="width:100%"></div></div>
+      <div class="hp-num" id="hp-comp-num">100</div>
+    </div>
+  </div>
+
+  <hr class="divider"/>
+
+  <!-- Combat Log -->
+  <div class="combat-log" id="combat-log">// VÁRAKOZÁS PARANCSBEVITELRE...<span class="blink">█</span></div>
+
+  <!-- Arena -->
+  <div class="arena" id="arena">
+    <div class="arena-corner tl">[ HARCI MEZŐ ]</div>
+    <div class="arena-corner tr">AKTÍV</div>
+
+    <div id="placeholder" class="placeholder-text">
+      VÁLASSZ FEGYVERT<span class="blink">_</span>
+    </div>
+
+    <div id="countdown-wrap" style="display:none">
+      <div class="countdown-num" id="countdown"></div>
+    </div>
+
+    <div id="result-area" style="display:none; flex-direction:column; align-items:center; animation: slideIn 0.3s ease;">
+      <div class="result-label" id="result-text"></div>
+      <div class="vs-row">
+        <div class="combatant">
+          <span class="combatant-emoji" id="player-emoji"></span>
+          <div class="combatant-label">VAULT LAKÓ</div>
+        </div>
+        <div class="vs-divider">VS</div>
+        <div class="combatant">
+          <span class="combatant-emoji" id="comp-emoji"></span>
+          <div class="combatant-label">ENCLAVE BOT</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Choice Buttons -->
+  <div class="choice-grid">
+    <button class="btn-choice" onclick="play('ko')">
+      <span class="btn-emoji">🪨</span>
+      <span>KŐ</span>
+    </button>
+    <button class="btn-choice" onclick="play('papir')">
+      <span class="btn-emoji">📄</span>
+      <span>PAPÍR</span>
+    </button>
+    <button class="btn-choice" onclick="play('ollo')">
+      <span class="btn-emoji">✂️</span>
+      <span>OLLÓ</span>
+    </button>
+  </div>
+
+  <!-- Bottom Bar -->
+  <div class="bottom-bar">
+    <span id="status-text">SYSTEM READY</span>
+    <button class="btn-reset" onclick="resetGame()">[ ÚJRAINDÍTÁS ]</button>
+    <span id="clock"></span>
+  </div>
+
+</div>
+
+<script>
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const s = String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('clock').textContent = h + ':' + m + ':' + s;
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  const choices = {
+    ko:    { emoji: '🪨', label: 'KŐ',    beats: 'ollo'  },
+    papir: { emoji: '📄', label: 'PAPÍR', beats: 'ko'    },
+    ollo:  { emoji: '✂️',  label: 'OLLÓ',  beats: 'papir' }
+  };
+
+  const score = { win: 0, lose: 0, draw: 0, total: 0 };
+  let hp = { player: 100, comp: 100 };
+  let animating = false;
+
+  const logs = {
+    győzelem:  [
+      'KRITIKUS TALÁLAT! ENCLAVE BOT SEMLEGESÍTVE.',
+      'AZ ELLENSÉG MEGSEMMISÜLT. JÓL VÉGEZTED.',
+      'GYŐZELEM! A WASTELAND BÜSZKE RÁD.',
+      'VAULT-TEC JÓVÁHAGY. KÜLDETÉS TELJESÍTVE.',
+    ],
+    vereség:  [
+      'FIGYELMEZTETÉS: SHIELD INTEGRITÁS KRITIKUS.',
+      'BOT GYŐZÖTT. ÚJRATÖLTÉS SZÜKSÉGES.',
+      'ENCLAVE PROTOKOLL FELÜLÍRTA VÉDELMED.',
+      'VERESÉG. A WASTELAND KÖNYÖRTELEN.',
+    ],
+    döntetlen: [
+      'EGYENSÚLYI ÁLLAPOT. ÚJRA KELL PRÓBÁLNI.',
+      'KVANTUM STALEMATE DETEKTÁLVA.',
+      'DÖNTETLEN. A HARC FOLYTATÓDIK.',
+      'AZONOS ERŐK. HARCI PROTOKOLL MEGÚJÍTVA.',
+    ]
+  };
+
+  function setButtonsDisabled(val) {
+    document.querySelectorAll('.btn-choice').forEach(b => b.disabled = val);
+  }
+
+  function updateHP() {
+    const pw = Math.max(0, hp.player);
+    const cw = Math.max(0, hp.comp);
+    document.getElementById('hp-player').style.width = pw + '%';
+    document.getElementById('hp-comp').style.width   = cw + '%';
+    document.getElementById('hp-player-num').textContent = pw;
+    document.getElementById('hp-comp-num').textContent   = cw;
+
+    // Color warning
+    document.getElementById('hp-player').style.background = pw < 30 ? '#ffb000' : 'var(--green)';
+    document.getElementById('hp-comp').style.background   = cw < 30 ? '#ffb000' : 'var(--green)';
+  }
+
+  function play(playerChoice) {
+    if (animating) return;
+    animating = true;
+    setButtonsDisabled(true);
+
+    document.getElementById('status-text').textContent = 'HARCI SZEKVENCIA INDÍTVA...';
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('result-area').style.display = 'none';
+    document.getElementById('combat-log').innerHTML = 'SZÁMÍTÁS FOLYAMATBAN...<span class="blink">█</span>';
+
+    const cdWrap = document.getElementById('countdown-wrap');
+    const cdEl   = document.getElementById('countdown');
+    cdWrap.style.display = 'block';
+
+    let count = 3;
+    cdEl.textContent = count;
+
+    const interval = setInterval(() => {
+      count--;
+      if (count === 0) {
+        clearInterval(interval);
+        cdWrap.style.display = 'none';
+
+        const keys = Object.keys(choices);
+        const compChoice = keys[Math.floor(Math.random() * keys.length)];
+
+        let res;
+        if (playerChoice === compChoice) res = 'döntetlen';
+        else if (choices[playerChoice].beats === compChoice) res = 'győzelem';
+        else res = 'vereség';
+
+        score.total++;
+        if (res === 'győzelem')       { score.win++;  hp.comp   = Math.max(0, hp.comp   - Math.floor(Math.random()*15+8)); }
+        else if (res === 'vereség')   { score.lose++; hp.player = Math.max(0, hp.player - Math.floor(Math.random()*15+8)); }
+        else                          { score.draw++; }
+
+        document.getElementById('score-win').textContent   = score.win;
+        document.getElementById('score-lose').textContent  = score.lose;
+        document.getElementById('score-draw').textContent  = score.draw;
+        document.getElementById('score-total').textContent = score.total;
+        updateHP();
+
+        // Colors
+        const colors = { győzelem: 'var(--green)', vereség: '#ff5555', döntetlen: 'var(--amber)' };
+        const labels = { győzelem: '// GYŐZELEM! ENCLAVE BOT VERESÉGET SZENVEDETT', vereség: '// VERESÉG! PAJZS LEMERÜLT', döntetlen: '// DÖNTETLEN — HARCI PROTOKOLL FENNTARTVA' };
+
+        const arena = document.getElementById('arena');
+        arena.style.boxShadow = `0 0 20px ${colors[res]}44, inset 0 0 20px ${colors[res]}11`;
+        arena.style.borderColor = colors[res] + '88';
+
+        const rt = document.getElementById('result-text');
+        rt.style.color = colors[res];
+        rt.style.textShadow = `0 0 14px ${colors[res]}`;
+        rt.textContent = res.toUpperCase() + '!';
+
+        document.getElementById('player-emoji').textContent = choices[playerChoice].emoji;
+        document.getElementById('comp-emoji').textContent   = choices[compChoice].emoji;
+
+        const ra = document.getElementById('result-area');
+        ra.style.display = 'flex';
+        ra.style.animation = 'none';
+        ra.offsetHeight;
+        ra.style.animation = 'slideIn 0.3s ease';
+
+        const logMsg = logs[res][Math.floor(Math.random()*logs[res].length)];
+        document.getElementById('combat-log').innerHTML = labels[res];
+        document.getElementById('status-text').textContent = logMsg.substring(0,28) + '...';
+
+        animating = false;
+        setButtonsDisabled(false);
+
+      } else {
+        cdEl.textContent = count;
+        cdEl.style.animation = 'none';
+        cdEl.offsetHeight;
+        cdEl.style.animation = 'popIn 0.45s ease';
+      }
+    }, 650);
+  }
+
+  function resetGame() {
+    score.win = 0; score.lose = 0; score.draw = 0; score.total = 0;
+    hp.player = 100; hp.comp = 100;
+
+    document.getElementById('score-win').textContent   = 0;
+    document.getElementById('score-lose').textContent  = 0;
+    document.getElementById('score-draw').textContent  = 0;
+    document.getElementById('score-total').textContent = 0;
+    updateHP();
+
+    const arena = document.getElementById('arena');
+    arena.style.boxShadow = '';
+    arena.style.borderColor = 'var(--green-dim)';
+
+    document.getElementById('result-area').style.display = 'none';
+    document.getElementById('countdown-wrap').style.display = 'none';
+    document.getElementById('placeholder').style.display = 'block';
+    document.getElementById('combat-log').innerHTML = '// RENDSZER ÚJRAINDÍTVA. VÁRAKOZÁS PARANCSBEVITELRE...<span class="blink">█</span>';
+    document.getElementById('status-text').textContent = 'SYSTEM READY';
+
+    animating = false;
+    setButtonsDisabled(false);
+  }
+</script>
+</body>
+</html>
